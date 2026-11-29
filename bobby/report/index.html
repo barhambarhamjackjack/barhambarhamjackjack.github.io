@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta property="og:title" content="A neighbour shared a Bobby report"><meta property="og:description" content="Open the report for its current details.">
+<title>Neighbour report · Bobby</title>
+<style>:root{color-scheme:light dark;--bg:#fffcf7;--fg:#302924;--accent:#934a32}@media(prefers-color-scheme:dark){:root{--bg:#27221f;--fg:#faf4ec;--accent:#ffb69c}}body{background:var(--bg);color:var(--fg);font:1.1rem/1.55 system-ui;margin:0}main{max-width:34rem;margin:8vh auto;padding:1.5rem}header{font-weight:750;color:var(--accent)}h1{line-height:1.15;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}a,button{display:inline-block;color:var(--accent);font:inherit;padding:.65rem 0}nav{display:flex;gap:1.5rem;flex-wrap:wrap}[hidden]{display:none}</style>
+<main><header>Bobby</header><article aria-live="polite"><p id="area">Neighbour report</p><h1 id="headline">Opening report…</h1><p id="details"></p></article>
+<button hidden id="retry">Try again</button><nav><a hidden id="open">Open in Bobby</a><a href="https://apps.apple.com/gb/app/id6819632318">Get Bobby</a></nav></main><script>
+const id=new URLSearchParams(location.search).get("id") || "";
+const title=document.getElementById("headline"), area=document.getElementById("area"), details=document.getElementById("details"), app=document.getElementById("open"), retry=document.getElementById("retry");
+async function load(){
+  retry.hidden=true;
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)){title.textContent="This report link is incomplete";return}
+  try{
+    const url=new URL("https://mdylhrenrchthjfehxnb.supabase.co/rest/v1/incident_feed");
+    url.search=new URLSearchParams({select:"title,description,area",id:"eq."+id,status:"eq.published"}).toString();
+    const response=await fetch(url,{headers:{apikey:"sb_publishable_f14n6eARyW8VDjpzN535ww_bjHrC6Do"},cache:"no-store"});
+    if(!response.ok)throw Error();
+    const [row]=await response.json();
+    if(!row){title.textContent="This report is no longer available";details.textContent="It may have been removed or returned to review.";return}
+    title.textContent=row.title;area.textContent="Neighbour report · Near "+row.area;details.textContent=row.description===row.title?"":row.description;
+    app.href="patch://incident/"+id;app.hidden=false;
+  }catch{title.textContent="The report couldn’t be loaded";details.textContent="Check your connection and try again.";retry.hidden=false}
+}
+retry.addEventListener("click",load);load();
+</script></html>

@@ -1,0 +1,19 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "898296M6VT.com.barham.bobby"
+        ],
+        "components": [
+          {
+            "/": "/bobby/report/",
+            "?": {
+              "id": "?*"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
