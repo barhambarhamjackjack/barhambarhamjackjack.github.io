@@ -1,26 +1,150 @@
 <!doctype html>
-<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<meta property="og:title" content="A neighbour shared a Bobby report"><meta property="og:description" content="Open the report for its current details.">
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="A neighbour shared a Bobby report">
+<meta property="og:description" content="Open the report for its current details.">
 <title>Neighbour report · Bobby</title>
-<style>:root{color-scheme:light dark;--bg:#fffcf7;--fg:#302924;--accent:#934a32}@media(prefers-color-scheme:dark){:root{--bg:#27221f;--fg:#faf4ec;--accent:#ffb69c}}body{background:var(--bg);color:var(--fg);font:1.1rem/1.55 system-ui;margin:0}main{max-width:34rem;margin:8vh auto;padding:1.5rem}header{font-weight:750;color:var(--accent)}h1{line-height:1.15;overflow-wrap:anywhere}p{white-space:pre-wrap;overflow-wrap:anywhere}a,button{display:inline-block;color:var(--accent);font:inherit;padding:.65rem 0}nav{display:flex;gap:1.5rem;flex-wrap:wrap}[hidden]{display:none}</style>
-<main><header>Bobby</header><article aria-live="polite"><p id="area">Neighbour report</p><h1 id="headline">Opening report…</h1><p id="details"></p></article>
-<button hidden id="retry">Try again</button><nav><a hidden id="open">Open in Bobby</a><a href="https://apps.apple.com/gb/app/id6819632318">Get Bobby</a></nav></main><script>
-const id=new URLSearchParams(location.search).get("id") || "";
-const title=document.getElementById("headline"), area=document.getElementById("area"), details=document.getElementById("details"), app=document.getElementById("open"), retry=document.getElementById("retry");
-async function load(){
-  retry.hidden=true;
-  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)){title.textContent="This report link is incomplete";return}
-  try{
-    const url=new URL("https://mdylhrenrchthjfehxnb.supabase.co/rest/v1/incident_feed");
-    url.search=new URLSearchParams({select:"title,description,area",id:"eq."+id,status:"eq.published"}).toString();
-    const response=await fetch(url,{headers:{apikey:"sb_publishable_f14n6eARyW8VDjpzN535ww_bjHrC6Do"},cache:"no-store"});
-    if(!response.ok)throw Error();
-    const [row]=await response.json();
-    if(!row){title.textContent="This report is no longer available";details.textContent="It may have been removed or returned to review.";return}
-    title.textContent=row.title;area.textContent="Neighbour report · Near "+row.area;details.textContent=row.description===row.title?"":row.description;
-    app.href="patch://incident/"+id;app.hidden=false;
-  }catch{title.textContent="The report couldn’t be loaded";details.textContent="Check your connection and try again.";retry.hidden=false}
+<style>
+:root { color-scheme: light dark; --bg:#faf7f0; --fg:#302d27; --secondary:#635b51; --accent:#93432d; --rule:#d9d2c6 }
+@media (prefers-color-scheme:dark) { :root { --bg:#25221e; --fg:#faf7f0; --secondary:#c8c0b4; --accent:#ffc1a9; --rule:#5d554c } }
+* { box-sizing:border-box } [hidden] { display:none !important }
+body { margin:0; background:var(--bg); color:var(--fg); font:1.0625rem/1.5 -apple-system,system-ui,sans-serif }
+main { max-width:38rem; margin:clamp(1.25rem,7vh,4.5rem) auto; padding:0 1.35rem; overflow-wrap:anywhere }
+header { margin-bottom:2rem; font-weight:750; font-size:1.2rem }
+h1 { margin:.35rem 0 .5rem; font-size:clamp(1.8rem,6vw,2.5rem); line-height:1.12; letter-spacing:-.025em }
+p { margin:.7rem 0 } #source,#meta,#install-note { color:var(--secondary) }
+#details { white-space:pre-wrap } #outcome { font-weight:650 }
+nav { display:flex; gap:.3rem 1.25rem; align-items:center; flex-wrap:wrap; border-top:1px solid var(--rule); margin-top:1.5rem; padding-top:.65rem }
+a,button { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font:inherit; font-weight:600; text-underline-offset:.15em }
+button { border:0; background:none; padding:0; cursor:pointer; text-decoration:underline }
+#install-note { font-size:.94rem; margin-top:.15rem }
+</style>
+</head>
+<body><main>
+<header>Bobby</header>
+<article aria-live="polite" aria-atomic="true" aria-busy="true">
+<p id="source">Neighbour report</p>
+<h1 id="headline">Opening report…</h1>
+<p id="meta" hidden></p>
+<p id="outcome" hidden></p>
+<p id="details" hidden></p>
+</article>
+<nav aria-label="Report actions">
+<button id="retry" hidden>Try again</button>
+<a id="open" hidden>Open in Bobby</a>
+<a id="get" hidden href="https://apps.apple.com/gb/app/bobby-your-neighbourhood/id6819632318">Get Bobby for iPhone</a>
+<a id="about" hidden href="https://barhambarhamjackjack.github.io/beat/">About Bobby</a>
+</nav>
+<p id="install-note" hidden>After installing, tap the shared report link again.</p>
+<noscript><p>Turn on JavaScript to read this report, or <a href="https://barhambarhamjackjack.github.io/beat/">visit Bobby</a>.</p></noscript>
+</main>
+<script>
+const id = new URLSearchParams(location.search).get("id") || "";
+const article = document.querySelector("article");
+const byId = id => document.getElementById(id);
+const types = {
+  antisocial: "Antisocial behaviour", suspicious: "Other concern", damage: "Damage",
+  vehicle: "Vehicle tampering", theft: "Theft", decay: "Fly-tipping", assault: "Assault",
+  burglary: "Burglary", drugs: "Drug activity"
+};
+const dayOptions = {timeZone:"Europe/London", year:"numeric", month:"short", day:"numeric"};
+const day = new Intl.DateTimeFormat("en-GB", dayOptions);
+const clock = new Intl.DateTimeFormat("en-GB", { ...dayOptions, hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
+let activeRequest;
+let expiryTimer;
+
+function observation(row) {
+  if (!row.occurred_at) return "Observation date unavailable";
+  const date = new Date(row.occurred_at);
+  if (!Number.isFinite(date.getTime())) return "Observation date unavailable";
+  switch (row.observation_precision) {
+    case "now": case "exact": return "Seen " + clock.format(date);
+    case "earlier": return "Seen before " + day.format(date);
+    case "hours": return "Seen in the hours before " + clock.format(new Date(date.getTime() + 3 * 3600000));
+    default: return "Seen " + day.format(date);
+  }
 }
-retry.addEventListener("click",load);load();
-</script></html>
+
+function setText(id, value) {
+  byId(id).textContent = value || "";
+  byId(id).hidden = !value;
+}
+
+function showState(headline, description, retry = false) {
+  setText("headline", headline);
+  setText("details", description);
+  setText("meta", "");
+  setText("outcome", "");
+  setText("source", "Neighbour report");
+  byId("retry").hidden = !retry;
+  byId("about").hidden = false;
+  for (const id of ["open","get","install-note"]) byId(id).hidden = true;
+}
+
+function showReport(row) {
+  const category = types[row.report_type] || types[row.category];
+  // Current single-account reports can store a truncated title and the whole text.
+  const preview = row.title?.endsWith("…") && row.description?.startsWith(row.title.slice(0, -1));
+  setText("headline", preview ? (category || "Neighbour report") : row.title);
+  setText("source", !preview && category ? "Neighbour report · " + category : "Neighbour report");
+  setText("meta", [observation(row), row.area].filter(Boolean).join(" · "));
+  setText("details", row.description === row.title ? "" : row.description);
+  const remaining = Date.parse(row.live_until) - Date.now();
+  const ended = {ended:"The author marked this as ended.", resolved:"The author marked this as resolved."};
+  const outcome = ended[row.owner_outcome];
+  setText("outcome", outcome || (remaining > 0 ? "Reported as happening now" : ""));
+  if (!outcome && remaining > 0) {
+    expiryTimer = setTimeout(() => setText("outcome", ""), Math.min(remaining, 2147483647));
+  }
+  byId("open").href = "patch://incident/" + id;
+  byId("retry").hidden = true;
+  byId("about").hidden = true;
+  for (const id of ["open","get","install-note"]) byId(id).hidden = false;
+}
+
+async function load() {
+  activeRequest?.abort();
+  clearTimeout(expiryTimer);
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)) {
+    showState("This link is incomplete", "Ask the sender to share the report link again.");
+    article.setAttribute("aria-busy", "false");
+    return;
+  }
+  const controller = new AbortController();
+  activeRequest = controller;
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  article.setAttribute("aria-busy", "true");
+  // A restored browser tab can hold an old copy of a report that is now private.
+  showState("Opening report…", "");
+  byId("about").hidden = true;
+  byId("retry").disabled = true;
+  try {
+    const url = new URL("https://mdylhrenrchthjfehxnb.supabase.co/rest/v1/incident_feed");
+    url.search = new URLSearchParams({
+      select:"title,description,area,category,report_type,occurred_at,observation_precision,live_until,owner_outcome",
+      id:"eq." + id, status:"eq.published", limit:"1"
+    });
+    const response=await fetch(url,{headers:{apikey:"sb_publishable_f14n6eARyW8VDjpzN535ww_bjHrC6Do"},cache:"no-store", signal: controller.signal});
+    if (!response.ok) throw new Error("Unavailable");
+    const [row] = await response.json();
+    if (controller !== activeRequest) return;
+    if (row) showReport(row);
+    else showState("This report is no longer available", "It may have been removed or returned to review.");
+  } catch {
+    if (controller === activeRequest) showState("This report couldn’t be loaded", "Check your connection and try again.", true);
+  } finally {
+    clearTimeout(timeout);
+    if (controller === activeRequest) {
+      article.setAttribute("aria-busy", "false");
+      byId("retry").disabled = false;
+    }
+  }
+}
+byId("retry").addEventListener("click", load);
+window.addEventListener("pageshow", event => { if (event.persisted) load(); });
+load();
+</script></body></html>
